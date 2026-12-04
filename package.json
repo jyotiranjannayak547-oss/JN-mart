@@ -1,0 +1,12 @@
+{
+  "name": "jn-mart",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.1",
+    "postgres": "^3.4.7"
+  }
+}
