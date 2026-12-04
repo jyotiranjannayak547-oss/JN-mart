@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Shop everyday favourites at JN Mart."
+    />
+    <title>JN Mart — Everyday favourites</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="auth-page" id="auth-page">
+      <a class="brand auth-brand" href="#" aria-label="JN Mart">
+        <span class="brand-icon">jn</span>
+        <span>JN <span class="brand-light">Mart</span></span>
+      </a>
+      <div class="auth-card">
+        <p class="eyebrow">WELCOME TO JN MART</p>
+        <h1 id="auth-title">Sign in to your account</h1>
+        <p class="auth-description" id="auth-description">Sign in to discover your new everyday favourites.</p>
+
+        <button class="google-button" id="google-sign-in" type="button">
+          <span class="google-icon" aria-hidden="true">G</span>
+          Continue with Google
+        </button>
+        <div class="auth-divider"><span>or continue with email</span></div>
+
+        <form class="auth-form" id="auth-form">
+          <label id="name-field" hidden>
+            Name
+            <input id="auth-name" type="text" autocomplete="name" placeholder="Your name" />
+          </label>
+          <label>
+            Email address
+            <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com" required />
+          </label>
+          <label>
+            Password
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="At least 6 characters" minlength="6" required />
+          </label>
+          <label id="confirm-password-field" hidden>
+            Confirm password
+            <input id="auth-confirm-password" type="password" autocomplete="new-password" placeholder="Enter your password again" minlength="6" />
+          </label>
+          <p class="auth-error" id="auth-error" role="alert" hidden></p>
+          <p class="auth-help" id="auth-help" hidden></p>
+          <button class="auth-submit" id="auth-submit" type="submit">Sign in</button>
+        </form>
+
+        <p class="auth-switch">
+          <span id="auth-switch-label">New to JN Mart?</span>
+          <button id="auth-switch-button" type="button">Create an account</button>
+        </p>
+      </div>
+      <p class="auth-footer-note">Thoughtful little finds, delivered with care.</p>
+    </main>
+
+    <div id="store-app" hidden>
+    <div class="topbar">Free delivery on orders over ₹999</div>
+
+    <header class="site-header">
+      <a class="brand" href="#" aria-label="JN Mart home">
+        <span class="brand-icon">jn</span>
+        <span>JN <span class="brand-light">Mart</span></span>
+      </a>
+
+      <label class="search-box">
+        <span aria-hidden="true">⌕</span>
+        <input id="search" type="search" placeholder="Search products..." aria-label="Search products" />
+      </label>
+
+      <button class="cart-button" id="open-cart" type="button" aria-label="Open shopping cart">
+        <span aria-hidden="true">🛍</span>
+        <span>Cart</span>
+        <span class="cart-count" id="cart-count">0</span>
+      </button>
+      <div class="account-actions">
+        <span id="signed-in-name"></span>
+        <button id="sign-out" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">WELCOME TO JN MART</p>
+          <h1>Find something<br /><em>you’ll love.</em></h1>
+          <p class="hero-description">
+            Everyday essentials and little finds to make your day better.
+          </p>
+          <a class="shop-button" href="#shop">Shop the collection <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="hero-picture" role="img" aria-label="A cozy, sunlit living room">
+          <span class="hero-note">GOOD THINGS<br />LIVE HERE ✳</span>
+        </div>
+      </section>
+
+      <section class="shop-section" id="shop">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">MADE FOR EVERYDAY</p>
+            <h2>Our favourites</h2>
+          </div>
+          <p class="product-total" id="product-total"></p>
+        </div>
+
+        <nav class="categories" aria-label="Product categories">
+          <button class="category-button active" type="button" data-category="All">All items</button>
+          <button class="category-button" type="button" data-category="Home">Home</button>
+          <button class="category-button" type="button" data-category="Tech">Tech</button>
+          <button class="category-button" type="button" data-category="Lifestyle">Lifestyle</button>
+        </nav>
+
+        <div class="product-grid" id="product-grid" aria-live="polite"></div>
+        <p class="empty-message" id="empty-message" hidden>No products found. Try another search.</p>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a class="brand" href="#" aria-label="JN Mart home">
+        <span class="brand-icon">jn</span>
+        <span>JN <span class="brand-light">Mart</span></span>
+      </a>
+      <p>Everyday finds, made better.</p>
+      <span>© <span id="year"></span> JN Mart</span>
+    </footer>
+
+    <div class="overlay" id="overlay" hidden>
+      <button class="overlay-backdrop" id="close-cart-backdrop" type="button" aria-label="Close cart"></button>
+      <section class="cart-panel" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+        <div class="cart-heading">
+          <div>
+            <p class="eyebrow">YOUR GOOD FINDS</p>
+            <h2 id="cart-title">Your cart <span id="cart-title-count">(0)</span></h2>
+          </div>
+          <button class="close-cart" id="close-cart" type="button" aria-label="Close cart">×</button>
+        </div>
+
+        <div class="cart-items" id="cart-items"></div>
+        <p class="cart-empty" id="cart-empty">Your cart is empty. Find something you love!</p>
+
+        <div class="cart-bottom" id="cart-bottom" hidden>
+          <div class="cart-subtotal"><span>Subtotal</span><strong id="cart-subtotal">₹0</strong></div>
+          <p class="checkout-note">Cash on delivery. Payment is collected when your order arrives.</p>
+          <form class="checkout-form" id="checkout-form">
+            <label>
+              Full name
+              <input name="fullName" autocomplete="name" required minlength="2" maxlength="100" />
+            </label>
+            <label>
+              Phone number
+              <input name="phone" type="tel" autocomplete="tel" required minlength="7" maxlength="20" />
+            </label>
+            <label>
+              Delivery address
+              <textarea name="addressLine" autocomplete="street-address" required minlength="5" maxlength="300" rows="2"></textarea>
+            </label>
+            <div class="checkout-fields-row">
+              <label>
+                City
+                <input name="city" autocomplete="address-level2" required minlength="2" maxlength="100" />
+              </label>
+              <label>
+                Postal code
+                <input name="postalCode" autocomplete="postal-code" required minlength="3" maxlength="12" />
+              </label>
+            </div>
+            <p class="checkout-error" id="checkout-error" role="alert" hidden></p>
+            <button class="checkout-button" id="checkout-button" type="submit">Place order · Cash on delivery</button>
+          </form>
+        </div>
+      </section>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    </div>
+  </body>
+</html>
