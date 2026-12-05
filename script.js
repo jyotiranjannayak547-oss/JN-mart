@@ -443,7 +443,19 @@ checkoutForm.addEventListener("submit", async (event) => {
         shipping,
       }),
     });
-    const result = await response.json();
+    const responseText = await response.text();
+    let result;
+
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      if (!response.ok) {
+        throw new Error(
+          `The order service is unavailable (${response.status}). Please try again later.`
+        );
+      }
+      throw new Error("The server returned an invalid response.");
+    }
 
     if (!response.ok) {
       throw new Error(result.error ?? "We couldn’t place your order.");
