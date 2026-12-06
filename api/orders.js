@@ -56,7 +56,7 @@ function getFirebaseAuth() {
 }
 
 function getSheetsAuth() {
-  if (!process.env.GOOGLE_SHEETS_SPREADSHEET_ID) {
+  if (!getSpreadsheetId()) {
     throw new HttpError(503, "Google Sheets order storage is not configured.");
   }
 
@@ -72,17 +72,32 @@ function getSheetsAuth() {
   return sheetsAuth;
 }
 
+function getSpreadsheetId() {
+  const configured =
+    process.env.GOOGLE_SHEETS_SPREADSHEET_ID ||
+    process.env.GOOGLE_SPREADSHEET_ID;
+  if (!configured) return "";
+
+  const value = configured.trim();
+  const urlMatch = value.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  return urlMatch ? urlMatch[1] : value;
+}
+
 async function sheetsRequest(range, options = {}) {
-  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
+  const spreadsheetId = getSpreadsheetId();
   const { token } = await getSheetsAuth().getAccessToken();
   if (!token) {
     throw new HttpError(503, "Google Sheets authentication is unavailable.");
   }
 
   const query = new URLSearchParams(options.query);
+  const rangePath =
+    options.append
+      ? `${encodeURIComponent(range)}:append`
+      : encodeURIComponent(range);
   const url =
     `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}` +
-    `/values/${encodeURIComponent(range)}${query.size ? `?${query}` : ""}`;
+    `/values/${rangePath}${query.size ? `?${query}` : ""}`;
   const response = await fetch(url, {
     method: options.method || "GET",
     headers: {
@@ -272,6 +287,7 @@ module.exports = async function createOrder(request, response) {
     const total = totalCents / 100;
     await sheetsRequest("'Orders'!A:M", {
       method: "POST",
+      append: true,
       query: {
         valueInputOption: "RAW",
         insertDataOption: "INSERT_ROWS",
