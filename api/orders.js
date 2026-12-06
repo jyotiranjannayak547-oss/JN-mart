@@ -1,5 +1,3 @@
-
-
 const { randomUUID } = require("node:crypto");
 const { JWT } = require("google-auth-library");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
@@ -76,7 +74,7 @@ function getSheetsAuth() {
 
 async function sheetsRequest(range, options = {}) {
   const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID;
-  const token = await getSheetsAuth().getAccessToken();
+  const { token } = await getSheetsAuth().getAccessToken();
   if (!token) {
     throw new HttpError(503, "Google Sheets authentication is unavailable.");
   }
@@ -319,4 +317,3 @@ module.exports = async function createOrder(request, response) {
     return sendError(response, 500, "We couldn’t save your order. Please try again.");
   }
 };
-
