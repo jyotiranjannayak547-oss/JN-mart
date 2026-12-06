@@ -1,5 +1,5 @@
 const { randomUUID } = require("node:crypto");
-const { GoogleAuth } = require("google-auth-library");
+const { JWT } = require("google-auth-library");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
 const { getAuth } = require("firebase-admin/auth");
 
@@ -61,8 +61,10 @@ function getSheetsAuth() {
   }
 
   if (!sheetsAuth) {
-    sheetsAuth = new GoogleAuth({
-      credentials: getServiceAccount(),
+    const account = getServiceAccount();
+    sheetsAuth = new JWT({
+      email: account.client_email,
+      key: account.private_key,
       scopes: [SHEETS_SCOPE],
     });
   }
@@ -91,6 +93,13 @@ async function sheetsRequest(range, options = {}) {
   });
 
   if (!response.ok) {
+    if (response.status === 403) {
+      throw new HttpError(
+        503,
+        "Google Sheets denied access. Enable the Google Sheets API and share the spreadsheet with your service account email as an Editor."
+      );
+    }
+
     const error = new Error(`Google Sheets request failed (${response.status}).`);
     error.code = `GOOGLE_SHEETS_HTTP_${response.status}`;
     throw error;
