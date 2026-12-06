@@ -1,3 +1,5 @@
+
+
 const { randomUUID } = require("node:crypto");
 const { JWT } = require("google-auth-library");
 const { cert, getApps, initializeApp } = require("firebase-admin/app");
@@ -93,6 +95,16 @@ async function sheetsRequest(range, options = {}) {
   });
 
   if (!response.ok) {
+    let googleMessage;
+    try {
+      const body = await response.json();
+      if (body && body.error && typeof body.error.message === "string") {
+        googleMessage = body.error.message;
+      }
+    } catch {
+      // Some error responses may not include a JSON body; the HTTP status is still useful.
+    }
+
     if (response.status === 403) {
       throw new HttpError(
         503,
@@ -102,6 +114,7 @@ async function sheetsRequest(range, options = {}) {
 
     const error = new Error(`Google Sheets request failed (${response.status}).`);
     error.code = `GOOGLE_SHEETS_HTTP_${response.status}`;
+    if (googleMessage) error.googleMessage = googleMessage;
     throw error;
   }
 
@@ -296,9 +309,14 @@ module.exports = async function createOrder(request, response) {
       return sendError(response, error.status, error.message);
     }
 
-    console.error("Order creation failed.", {
+    const logDetails = {
       code: error && typeof error.code === "string" ? error.code : "unknown",
-    });
+    };
+    if (error && typeof error.googleMessage === "string") {
+      logDetails.googleMessage = error.googleMessage;
+    }
+    console.error("Order creation failed.", logDetails);
     return sendError(response, 500, "We couldn’t save your order. Please try again.");
   }
 };
+
