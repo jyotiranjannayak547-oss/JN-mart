@@ -1,74 +1,8 @@
-const products = [
-  {
-    id: "mug-set",
-    name: "Sunday ceramic mug set",
-    category: "Home",
-    price: 899,
-    tag: "BESTSELLER",
-    image: "https://images.unsplash.com/photo-1514228742587-6b1558fcca3d?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "desk-lamp",
-    name: "Little desk lamp",
-    category: "Home",
-    price: 1799,
-    tag: "JUST IN",
-    image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "bottle",
-    name: "Everyday water bottle",
-    category: "Lifestyle",
-    price: 749,
-    tag: "",
-    image: "https://images.unsplash.com/photo-1602143407151-7111542de6e8?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "headphones",
-    name: "Studio wireless headphones",
-    category: "Tech",
-    price: 2499,
-    tag: "POPULAR",
-    image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "tote",
-    name: "Market day tote bag",
-    category: "Lifestyle",
-    price: 599,
-    tag: "",
-    image: "https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "coffee-set",
-    name: "Slow morning coffee set",
-    category: "Home",
-    price: 1299,
-    tag: "STAFF FAVE",
-    image: "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "speaker",
-    name: "Pocket Bluetooth speaker",
-    category: "Tech",
-    price: 1599,
-    tag: "",
-    image: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?auto=format&fit=crop&w=700&q=80",
-  },
-  {
-    id: "throw",
-    name: "Soft-knit throw blanket",
-    category: "Home",
-    price: 1899,
-    tag: "",
-    image: "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=700&q=80",
-  },
-];
-
+let products = [];
 const cart = new Map();
 const productGrid = document.querySelector("#product-grid");
 const searchInput = document.querySelector("#search");
-const categoryButtons = document.querySelectorAll(".category-button");
+const categoryNav = document.querySelector(".categories");
 const cartCount = document.querySelector("#cart-count");
 const cartItems = document.querySelector("#cart-items");
 const cartEmpty = document.querySelector("#cart-empty");
@@ -77,8 +11,10 @@ const overlay = document.querySelector("#overlay");
 const toast = document.querySelector("#toast");
 const checkoutForm = document.querySelector("#checkout-form");
 const checkoutError = document.querySelector("#checkout-error");
+const productSyncStatus = document.querySelector("#product-sync-status");
 let activeCategory = "All";
 let toastTimer;
+let productRefreshInProgress = false;
 
 const formatPrice = (price) =>
   new Intl.NumberFormat("en-IN", {
@@ -101,25 +37,109 @@ function renderProducts() {
   document.querySelector("#product-total").textContent =
     `${visibleProducts.length} ${visibleProducts.length === 1 ? "item" : "items"}`;
   document.querySelector("#empty-message").hidden = visibleProducts.length > 0;
+  document.querySelector("#empty-message").textContent = products.length
+    ? "No products found. Try another search."
+    : "No products are available right now. Please try again later.";
   productGrid.innerHTML = visibleProducts
     .map(
       (product) => `
         <article class="product-card">
           <div class="product-picture">
-            <img src="${product.image}" alt="${product.name}" loading="lazy" />
-            ${product.tag ? `<span class="product-tag">${product.tag}</span>` : ""}
-            <button class="add-button" type="button" data-add="${product.id}">
+            ${product.image ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy" />` : ""}
+            ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
+            <button class="add-button" type="button" data-add="${escapeHtml(product.id)}">
               Add to cart · ${formatPrice(product.price)}
             </button>
           </div>
           <div class="product-info">
-            <span class="product-category">${product.category}</span>
-            <h3>${product.name}</h3>
+            <span class="product-category">${escapeHtml(product.category)}</span>
+            <h3>${escapeHtml(product.name)}</h3>
             <span class="product-price">${formatPrice(product.price)}</span>
           </div>
         </article>`,
     )
     .join("");
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character]);
+}
+
+function renderCategories() {
+  const categories = [...new Set(products.map((product) => product.category))]
+    .sort((left, right) => left.localeCompare(right));
+  if (activeCategory !== "All" && !categories.includes(activeCategory)) {
+    activeCategory = "All";
+  }
+
+  categoryNav.innerHTML = ["All", ...categories]
+    .map(
+      (category) => `
+        <button class="category-button${category === activeCategory ? " active" : ""}"
+          type="button" data-category="${escapeHtml(category)}"
+          aria-pressed="${category === activeCategory}">
+          ${category === "All" ? "All items" : escapeHtml(category)}
+        </button>`
+    )
+    .join("");
+}
+
+async function refreshProducts() {
+  if (productRefreshInProgress) return;
+  productRefreshInProgress = true;
+  if (products.length === 0) {
+    productSyncStatus.textContent = "Loading products...";
+    productSyncStatus.hidden = false;
+  }
+
+  try {
+    const response = await fetch("/api/products");
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error || "The product list could not be loaded.");
+    }
+    if (
+      !result ||
+      !Array.isArray(result.products) ||
+      result.products.some(
+        (product) =>
+          !product ||
+          typeof product.id !== "string" ||
+          typeof product.name !== "string" ||
+          typeof product.category !== "string" ||
+          typeof product.price !== "number" ||
+          !Number.isFinite(product.price) ||
+          typeof product.tag !== "string" ||
+          typeof product.image !== "string"
+      )
+    ) {
+      throw new Error("The product service returned an invalid product list.");
+    }
+
+    products = result.products;
+    const availableIds = new Set(products.map((product) => product.id));
+    for (const productId of cart.keys()) {
+      if (!availableIds.has(productId)) cart.delete(productId);
+    }
+    productSyncStatus.hidden = true;
+    renderCategories();
+    renderProducts();
+    renderCart();
+  } catch (error) {
+    console.error("Could not refresh products from Google Sheets:", error);
+    productSyncStatus.textContent = products.length
+      ? "Could not refresh products. Showing the last loaded list."
+      : "Products could not be loaded. Please try again later.";
+    productSyncStatus.hidden = false;
+  } finally {
+    productRefreshInProgress = false;
+  }
 }
 
 function addToCart(productId) {
@@ -155,14 +175,14 @@ function renderCart() {
     .map(
       (product) => `
         <article class="cart-row">
-          <img src="${product.image}" alt="" />
+          ${product.image ? `<img src="${escapeHtml(product.image)}" alt="" />` : ""}
           <div class="cart-row-info">
-            <strong>${product.name}</strong>
+            <strong>${escapeHtml(product.name)}</strong>
             <span>${formatPrice(product.price)}</span>
             <div class="quantity-control" aria-label="Quantity">
-              <button type="button" data-quantity="${product.id}" data-change="-1" aria-label="Remove one">−</button>
+              <button type="button" data-quantity="${escapeHtml(product.id)}" data-change="-1" aria-label="Remove one">−</button>
               <span>${cart.get(product.id)}</span>
-              <button type="button" data-quantity="${product.id}" data-change="1" aria-label="Add one">+</button>
+              <button type="button" data-quantity="${escapeHtml(product.id)}" data-change="1" aria-label="Add one">+</button>
             </div>
           </div>
           <strong class="cart-row-total">${formatPrice(product.price * cart.get(product.id))}</strong>
@@ -207,12 +227,12 @@ cartItems.addEventListener("click", (event) => {
   }
 });
 
-categoryButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    activeCategory = button.dataset.category;
-    categoryButtons.forEach((item) => item.classList.toggle("active", item === button));
-    renderProducts();
-  });
+categoryNav.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-category]");
+  if (!button) return;
+  activeCategory = button.dataset.category;
+  renderCategories();
+  renderProducts();
 });
 
 searchInput.addEventListener("input", renderProducts);
@@ -224,8 +244,15 @@ document.addEventListener("keydown", (event) => {
 });
 
 document.querySelector("#year").textContent = String(new Date().getFullYear());
+renderCategories();
 renderProducts();
 renderCart();
+refreshProducts();
+window.setInterval(refreshProducts, 30_000);
+window.addEventListener("focus", refreshProducts);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshProducts();
+});
 
 const authPage = document.querySelector("#auth-page");
 const storeApp = document.querySelector("#store-app");
