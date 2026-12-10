@@ -8,6 +8,8 @@ const cartItems = document.querySelector("#cart-items");
 const cartEmpty = document.querySelector("#cart-empty");
 const cartBottom = document.querySelector("#cart-bottom");
 const overlay = document.querySelector("#overlay");
+const productViewOverlay = document.querySelector("#product-view-overlay");
+const productViewContent = document.querySelector("#product-view-content");
 const toast = document.querySelector("#toast");
 const checkoutForm = document.querySelector("#checkout-form");
 const checkoutError = document.querySelector("#checkout-error");
@@ -15,6 +17,8 @@ const productSyncStatus = document.querySelector("#product-sync-status");
 let activeCategory = "All";
 let toastTimer;
 let productRefreshInProgress = false;
+let productViewTrigger = null;
+let activeProductViewId = null;
 
 const formatPrice = (price) =>
   new Intl.NumberFormat("en-IN", {
@@ -47,6 +51,9 @@ function renderProducts() {
           <div class="product-picture">
             ${product.image ? `<img src="${escapeHtml(product.image)}" alt="${escapeHtml(product.name)}" loading="lazy" />` : ""}
             ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
+            <button class="quick-view-button" type="button" data-view="${escapeHtml(product.id)}" aria-label="View ${escapeHtml(product.name)} details">
+              Quick view
+            </button>
             <button class="add-button" type="button" data-add="${escapeHtml(product.id)}">
               Add to cart · ${formatPrice(product.price)}
             </button>
@@ -69,6 +76,14 @@ function escapeHtml(value) {
     '"': "&quot;",
     "'": "&#39;",
   })[character]);
+}
+
+function getProductImages(product) {
+  return product.images?.length
+    ? product.images
+    : product.image
+      ? [product.image]
+      : [];
 }
 
 function renderCategories() {
@@ -116,7 +131,13 @@ async function refreshProducts() {
           typeof product.price !== "number" ||
           !Number.isFinite(product.price) ||
           typeof product.tag !== "string" ||
-          typeof product.image !== "string"
+          typeof product.image !== "string" ||
+          (typeof product.description !== "undefined" &&
+            typeof product.description !== "string") ||
+          (typeof product.images !== "undefined" &&
+            (!Array.isArray(product.images) ||
+              product.images.length > 3 ||
+              product.images.some((image) => typeof image !== "string")))
       )
     ) {
       throw new Error("The product service returned an invalid product list.");
@@ -215,9 +236,86 @@ function closeCart() {
   document.querySelector("#open-cart").focus();
 }
 
+function openProductView(productId, trigger) {
+  const product = products.find((item) => item.id === productId);
+  if (!product) return;
+
+  activeProductViewId = productId;
+  productViewTrigger = trigger;
+  const images = getProductImages(product);
+  productViewContent.innerHTML = `
+    <div class="product-view-gallery">
+      <div class="product-view-image">
+        ${images.length ? `<img class="product-view-main-image" src="${escapeHtml(images[0])}" alt="${escapeHtml(product.name)}" />` : ""}
+        ${product.tag ? `<span class="product-tag">${escapeHtml(product.tag)}</span>` : ""}
+      </div>
+      ${images.length > 1 ? `
+        <div class="product-view-thumbnails" role="group" aria-label="Product images">
+          ${images.map((image, index) => `
+            <button class="product-view-thumbnail${index === 0 ? " active" : ""}" type="button"
+              data-view-image="${index}" aria-label="Show image ${index + 1}" aria-pressed="${index === 0}">
+              <img src="${escapeHtml(image)}" alt="" />
+            </button>`).join("")}
+        </div>` : ""}
+    </div>
+    <div class="product-view-info">
+      <p class="eyebrow">${escapeHtml(product.category)}</p>
+      <h2 id="product-view-title">${escapeHtml(product.name)}</h2>
+      <p class="product-view-price">${formatPrice(product.price)}</p>
+      <p class="product-view-note">${escapeHtml(
+        typeof product.description === "string" && product.description.trim()
+          ? product.description
+          : "A closer look at this everyday find.",
+      )}</p>
+      <button class="product-view-add" type="button" data-view-add="${escapeHtml(product.id)}">
+        Add to cart · ${formatPrice(product.price)}
+      </button>
+    </div>`;
+  productViewOverlay.hidden = false;
+  document.body.style.overflow = "hidden";
+  document.querySelector("#close-product-view").focus();
+}
+
+function closeProductView() {
+  productViewOverlay.hidden = true;
+  document.body.style.overflow = "";
+  if (productViewTrigger?.isConnected) productViewTrigger.focus();
+}
+
 productGrid.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-add]");
-  if (button) addToCart(button.dataset.add);
+  const viewButton = event.target.closest("[data-view]");
+  if (viewButton) {
+    openProductView(viewButton.dataset.view, viewButton);
+    return;
+  }
+  const addButton = event.target.closest("[data-add]");
+  if (addButton) addToCart(addButton.dataset.add);
+});
+
+productViewContent.addEventListener("click", (event) => {
+  const imageButton = event.target.closest("[data-view-image]");
+  if (imageButton) {
+    const product = products.find((item) => item.id === activeProductViewId);
+    const image = product && getProductImages(product)[Number(imageButton.dataset.viewImage)];
+    if (!image) return;
+
+    const mainImage = productViewContent.querySelector(".product-view-main-image");
+    if (mainImage) {
+      mainImage.src = image;
+      mainImage.alt = product.name;
+    }
+    productViewContent.querySelectorAll("[data-view-image]").forEach((button) => {
+      const isSelected = button === imageButton;
+      button.classList.toggle("active", isSelected);
+      button.setAttribute("aria-pressed", String(isSelected));
+    });
+    return;
+  }
+
+  const button = event.target.closest("[data-view-add]");
+  if (!button) return;
+  addToCart(button.dataset.viewAdd);
+  closeProductView();
 });
 
 cartItems.addEventListener("click", (event) => {
@@ -239,8 +337,12 @@ searchInput.addEventListener("input", renderProducts);
 document.querySelector("#open-cart").addEventListener("click", openCart);
 document.querySelector("#close-cart").addEventListener("click", closeCart);
 document.querySelector("#close-cart-backdrop").addEventListener("click", closeCart);
+document.querySelector("#close-product-view").addEventListener("click", closeProductView);
+document.querySelector("#close-product-view-backdrop").addEventListener("click", closeProductView);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !overlay.hidden) closeCart();
+  if (event.key !== "Escape") return;
+  if (!productViewOverlay.hidden) closeProductView();
+  else if (!overlay.hidden) closeCart();
 });
 
 document.querySelector("#year").textContent = String(new Date().getFullYear());
