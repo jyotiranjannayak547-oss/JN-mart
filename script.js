@@ -14,6 +14,7 @@ const toast = document.querySelector("#toast");
 const checkoutForm = document.querySelector("#checkout-form");
 const checkoutError = document.querySelector("#checkout-error");
 const productSyncStatus = document.querySelector("#product-sync-status");
+const MAX_ITEM_QUANTITY = 2;
 let activeCategory = "All";
 let toastTimer;
 let productRefreshInProgress = false;
@@ -164,14 +165,22 @@ async function refreshProducts() {
 }
 
 function addToCart(productId) {
-  cart.set(productId, (cart.get(productId) ?? 0) + 1);
+  const quantity = cart.get(productId) ?? 0;
+  if (quantity >= MAX_ITEM_QUANTITY) {
+    showToast(`Maximum ${MAX_ITEM_QUANTITY} per product`);
+    return;
+  }
+  cart.set(productId, quantity + 1);
   renderCart();
   const product = products.find((item) => item.id === productId);
   showToast(`${product.name} added to your cart`);
 }
 
 function updateQuantity(productId, change) {
-  const nextQuantity = (cart.get(productId) ?? 0) + change;
+  const nextQuantity = Math.min(
+    MAX_ITEM_QUANTITY,
+    (cart.get(productId) ?? 0) + change,
+  );
   if (nextQuantity <= 0) cart.delete(productId);
   else cart.set(productId, nextQuantity);
   renderCart();
@@ -203,7 +212,7 @@ function renderCart() {
             <div class="quantity-control" aria-label="Quantity">
               <button type="button" data-quantity="${escapeHtml(product.id)}" data-change="-1" aria-label="Remove one">−</button>
               <span>${cart.get(product.id)}</span>
-              <button type="button" data-quantity="${escapeHtml(product.id)}" data-change="1" aria-label="Add one">+</button>
+              <button type="button" data-quantity="${escapeHtml(product.id)}" data-change="1" aria-label="Add one" ${cart.get(product.id) >= MAX_ITEM_QUANTITY ? "disabled" : ""}>+</button>
             </div>
           </div>
           <strong class="cart-row-total">${formatPrice(product.price * cart.get(product.id))}</strong>
