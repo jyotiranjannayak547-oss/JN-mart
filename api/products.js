@@ -7,7 +7,18 @@ function parseProducts(rows) {
   for (const row of rows) {
     if (!Array.isArray(row) || row[0] === undefined || row[0] === "") continue;
 
-    const [rawId, rawName, rawPrice, rawActive, rawCategory, rawTag, rawImage] = row;
+    const [
+      rawId,
+      rawName,
+      rawPrice,
+      rawActive,
+      rawCategory,
+      rawTag,
+      rawImage,
+      rawImage2,
+      rawImage3,
+      rawDescription,
+    ] = row;
     if (
       rawActive !== undefined &&
       String(rawActive).trim().toUpperCase() !== "TRUE"
@@ -35,28 +46,51 @@ function parseProducts(rows) {
       throw new HttpError(503, "The Google Sheets product list is invalid.");
     }
 
-    const image = typeof rawImage === "string" ? rawImage.trim() : "";
+    const rawImages = [rawImage, rawImage2, rawImage3];
+    const hasInvalidImageType = rawImages.some(
+      (value) =>
+        value !== undefined &&
+        value !== null &&
+        value !== "" &&
+        typeof value !== "string"
+    );
+    const images = rawImages
+      .filter((value) => typeof value === "string")
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const image = images[0] ?? "";
     const category =
       typeof rawCategory === "string" && rawCategory.trim()
         ? rawCategory.trim()
         : "Other";
     const tag = typeof rawTag === "string" ? rawTag.trim() : "";
-    const imageSegments = image.split("/");
-    const isLocalImagePath =
-      imageSegments[0] === "images" &&
-      imageSegments.length > 1 &&
-      imageSegments.every(
-        (segment, index) =>
-          index === 0
-            ? segment === "images"
-            : /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(segment)
-      ) &&
-      /\.(?:avif|gif|jpe?g|png|webp)$/i.test(image);
+    const description =
+      typeof rawDescription === "string" ? rawDescription.trim() : "";
+    if (description.length > 1000) {
+      throw new HttpError(503, "Product display data is invalid.");
+    }
+    const hasInvalidImage = images.some((imageUrl) => {
+      const imageSegments = imageUrl.split("/");
+      const isLocalImagePath =
+        imageSegments[0] === "images" &&
+        imageSegments.length > 1 &&
+        imageSegments.every(
+          (segment, index) =>
+            index === 0
+              ? segment === "images"
+              : /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(segment)
+        ) &&
+        /\.(?:avif|gif|jpe?g|png|webp)$/i.test(imageUrl);
+      return (
+        imageUrl.length > 2048 ||
+        (!/^https:\/\//i.test(imageUrl) && !isLocalImagePath)
+      );
+    });
     if (
       category.length > 60 ||
       tag.length > 50 ||
-      image.length > 2048 ||
-      (image && !/^https:\/\//i.test(image) && !isLocalImagePath)
+      hasInvalidImageType ||
+      hasInvalidImage
     ) {
       throw new HttpError(
         503,
@@ -70,7 +104,9 @@ function parseProducts(rows) {
       price,
       category,
       tag,
+      description,
       image,
+      images,
     });
     seenIds.add(id);
   }
@@ -89,7 +125,7 @@ module.exports = async function listProducts(request, response) {
   }
 
   try {
-    const result = await sheetsRequest("'Products'!A2:G", {
+    const result = await sheetsRequest("'Products'!A2:J", {
       query: { valueRenderOption: "UNFORMATTED_VALUE" },
     });
     const rows = Array.isArray(result.values) ? result.values : [];
