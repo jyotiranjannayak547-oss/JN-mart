@@ -110,8 +110,11 @@ async function refreshProducts() {
   if (productRefreshInProgress) return;
   productRefreshInProgress = true;
   if (products.length === 0) {
-    productSyncStatus.textContent = "Loading products...";
+    productSyncStatus.innerHTML =
+      '<span class="jn-loader-mark" aria-hidden="true">jn</span><span>Loading your favourites...</span>';
+    productSyncStatus.classList.add("is-loading");
     productSyncStatus.hidden = false;
+    document.querySelector("#empty-message").hidden = true;
   }
 
   try {
@@ -150,11 +153,13 @@ async function refreshProducts() {
       if (!availableIds.has(productId)) cart.delete(productId);
     }
     productSyncStatus.hidden = true;
+    productSyncStatus.classList.remove("is-loading");
     renderCategories();
     renderProducts();
     renderCart();
   } catch (error) {
     console.error("Could not refresh products from Google Sheets:", error);
+    productSyncStatus.classList.remove("is-loading");
     productSyncStatus.textContent = products.length
       ? "Could not refresh products. Showing the last loaded list."
       : "Products could not be loaded. Please try again later.";
